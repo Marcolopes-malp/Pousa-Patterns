@@ -20,6 +20,14 @@
 
 ---
 
+## 🆕 Entrega M2
+
+🌐 **Aplicação no ar:** [https://pousa-patterns.onrender.com](https://pousa-patterns.onrender.com) · **API REST:** [https://pousa-patterns.onrender.com/api](https://pousa-patterns.onrender.com/api)
+
+> ⏳ Hospedada no plano gratuito do Render: após 15 minutos sem acesso o servidor hiberna, e o primeiro acesso seguinte leva cerca de 1 minuto. Dados criados durante a demonstração são apagados quando o servidor reinicia.
+
+---
+
 ## 🌌 Visão Geral
 
 Inspirado em plataformas de hospitalidade de alto padrão (*Airbnb*, *Booking*), o **Pousada Paradiso** é uma solução Web desenvolvida em **Java EE (JSP/Servlets 4)** para administração integral de reservas, acomodações, hóspedes e experiências de hotelaria.
