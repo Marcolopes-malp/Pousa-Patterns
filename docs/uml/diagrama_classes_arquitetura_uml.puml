@@ -1,31 +1,69 @@
 @startuml diagrama_classes_arquitetura_uml
 !pragma layout smetana
 left to right direction
-title <b>Diagrama de Classes — Arquitetura Web em Camadas</b>\nPousada Paradiso · Front Controller + MVC · Command · CommandFactory · Service Layer · DAO (JDBC transacional) · Infraestrutura\n
+title Diagrama de Classes — Arquitetura Web em Camadas (M2)\n<size:16><color:#475569>Pousada Paradiso · Front Controller + MVC · Command · Service Layer · DIP (interfaces de repositório) · Decorator · API REST · DAO (JDBC transacional)</color></size>\n
+
+' ============ Estilo ============
 skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Avenir Next"
+skinparam defaultFontSize 15
+skinparam defaultFontColor #1E293B
 skinparam shadowing false
+skinparam roundCorner 14
 skinparam classAttributeIconSize 0
-skinparam defaultFontSize 12
 skinparam packageStyle rectangle
-skinparam nodesep 25
-skinparam ranksep 45
-skinparam ArrowColor #1F2937
+skinparam nodesep 30
+skinparam ranksep 60
+skinparam ArrowColor #475569
+skinparam ArrowThickness 1.3
+skinparam ArrowFontSize 13
+skinparam ArrowFontColor #334155
+skinparam TitleFontSize 26
+skinparam TitleFontStyle bold
+skinparam TitleFontColor #0F172A
 skinparam class {
   BackgroundColor #FFFFFF
-  BorderColor #1F2937
+  BorderColor #64748B
+  BorderThickness 1.3
   HeaderBackgroundColor #F8FAFC
+  FontSize 15
+  FontStyle bold
+  AttributeFontSize 13
+  AttributeFontColor #334155
+  StereotypeFontSize 12
+  StereotypeFontColor #64748B
+  BackgroundColor<<Decorator>> #FEF3C7
+  BorderColor<<Decorator>> #D97706
+  BackgroundColor<<ConcreteDecorator>> #FFFBEB
+  BorderColor<<ConcreteDecorator>> #F59E0B
+  BackgroundColor<<DIP>> #CCFBF1
+  BorderColor<<DIP>> #0D9488
+}
+skinparam package {
+  BorderColor #CBD5E1
+  FontSize 16
+  FontStyle bold
+  FontColor #334155
 }
 skinparam note {
   BackgroundColor #FFFBEB
-  BorderColor #D97706
+  BorderColor #F59E0B
+  FontSize 13
+}
+skinparam legend {
+  BackgroundColor #F8FAFC
+  BorderColor #CBD5E1
+  FontSize 14
 }
 hide empty members
 
-package "View (JSP em WEB-INF/views)" as PkgView #EDE9FE {
+' ============ Web (JSP + Front Controller + Command) ============
+package "View — JSP em WEB-INF/views" as PkgView #F8FAFC {
   class "index.jsp · reserva.jsp\ndetalhesReserva.jsp · minhasReservas.jsp\nadmin.jsp · formCadastro.jsp · formEditar.jsp\nlogin.jsp · cadastro.jsp · resultado.jsp" as Views <<JSP>>
 }
 
-package "controller — Front Controller" as PkgController #DBEAFE {
+package "controller — Front Controller" as PkgController #EFF6FF {
   class HttpServlet <<javax.servlet>>
   class ManterReserva <<Front Controller>> {
     # processRequest(request, response) : void
@@ -34,7 +72,7 @@ package "controller — Front Controller" as PkgController #DBEAFE {
   }
 }
 
-package "br.com.commandfactory.controller — Command" as PkgCommand #FEF3C7 {
+package "br.com.commandfactory.controller — Command" as PkgCommand #FAF5FF {
   class CommandFactory <<Factory (registro tipado)>> {
     - {static} COMANDOS : Map<String, Supplier<ICommand>>
     __
@@ -68,19 +106,29 @@ package "br.com.commandfactory.controller — Command" as PkgCommand #FEF3C7 {
   }
 }
 
-package "model — GoF usados pelos Commands" as PkgModel #FFFFFF {
+' ============ Model (GoF) ============
+package "model — padrões GoF usados no fluxo" as PkgModel #FAF5FF {
   class ReservaBuilder <<Builder>>
   abstract class ServicoFactory <<Factory Method>>
   class CalculadoraPreco <<Strategy · Context>>
   enum StatusReserva <<State>>
+  class Periodo <<record · Value Object>> {
+    entrada : LocalDate
+    saida : LocalDate
+    + {static} de(entrada, saida) : Periodo
+    + noites() : long
+  }
 }
 
-package "service — Service Layer" as PkgService #DCFCE7 {
+' ============ Service ============
+package "service — Service Layer" as PkgService #F0FDF4 {
   class ReservaService {
-    - reservaDAO : ReservaDAO
-    - hospedeDAO : HospedeDAO
+    - reservaDAO : ReservaRepositorio
+    - hospedeDAO : HospedeRepositorio
+    - acomodacoes : AcomodacaoRepositorio
     - calculadoraPreco : CalculadoraPreco
     __
+    + ReservaService(reservas : ReservaRepositorio, hospedes : HospedeRepositorio,\n   acomodacoes : AcomodacaoRepositorio, calculadoraPreco : CalculadoraPreco)
     + cadastrar(reserva) : Reserva
     + checkIn(reservaId, usuarioLogado) : ResultadoCheckIn
     + atualizar(reserva, hospedeAtualizado) : void
@@ -88,6 +136,10 @@ package "service — Service Layer" as PkgService #DCFCE7 {
     + listarTodas() : List<Reserva>
     + listarPorHospede(hospedeId) : List<Reserva>
     + deletar(id) : void
+    + criar(pedido : PedidoReserva, titular : Hospede) : Reserva
+    + substituir(id, alteracao : AlteracaoReserva) : Reserva
+    + remover(id) : void
+    + buscarObrigatoria(id) : Reserva
   }
   class "ReservaService.ResultadoCheckIn" as ResultadoCheckIn <<DTO>> {
     - jaRealizado : boolean
@@ -100,9 +152,36 @@ package "service — Service Layer" as PkgService #DCFCE7 {
     __
     + calcular(valorDiaria, checkIn, checkOut,\n   qtdHospedes, servicos, formaPagamento)
   }
+  class PedidoReserva <<record · DTO de entrada>>
+  class AlteracaoReserva <<record · DTO de entrada>>
+  class RecursoNaoEncontradoException
 }
 
-package "dao — Data Access Object (JDBC)" as PkgDao #FCE7F3 {
+' ============ DAO + DIP ============
+package "dao — interfaces de repositório (DIP) e DAOs JDBC" as PkgDao #FFF1F2 {
+  interface ReservaRepositorio <<DIP>> {
+    + cadastrar(reserva) : int
+    + atualizar(reserva) : void
+    + deletar(id) : void
+    + consultarById(id) : Reserva
+    + consultarTodos() : List<Reserva>
+    + listarPorHospede(hospedeId) : List<Reserva>
+    + contarReservasSobrepostas(acomodacaoId, checkIn,\n   checkOut, reservaIdIgnorar) : int
+  }
+  interface HospedeRepositorio <<DIP>> {
+    + cadastrar(hospede) : int
+    + autenticar(email, senha) : Hospede
+    + buscarPorEmail(email) : Hospede
+    + atualizar(hospede) : void
+    + deletar(id) : void
+    + consultarById(id) : Hospede
+    + consultarTodos() : List<Hospede>
+  }
+  interface AcomodacaoRepositorio <<DIP>> {
+    + listarTodas() : List<Acomodacao>
+    + buscarPorId(id) : Acomodacao
+    + buscarPorNome(nome) : Acomodacao
+  }
   class ReservaDAO <<DAO>> {
     - hospedeDAO : HospedeDAO
     - servicoDAO : ItemServicoDAO
@@ -142,7 +221,190 @@ package "dao — Data Access Object (JDBC)" as PkgDao #FCE7F3 {
   }
 }
 
-package "util — Infraestrutura e Segurança" as PkgUtil #F1F5F9 {
+' ============ Decorator do repositório ============
+package "dao.decorator — Decorator do repositório" as PkgDaoDecorator #FFFBEB {
+  abstract class ReservaRepositorioDecorator <<Decorator>> {
+    - decorado : ReservaRepositorio {readOnly}
+    __
+    # ReservaRepositorioDecorator(decorado : ReservaRepositorio)
+    + cadastrar(reserva) : int
+    + atualizar(reserva) : void
+    + deletar(id) : void
+    + consultarById(id) : Reserva
+    + consultarTodos() : List<Reserva>
+    + listarPorHospede(hospedeId) : List<Reserva>
+    + contarReservasSobrepostas(acomodacaoId, checkIn,\n   checkOut, reservaIdIgnorar) : int
+  }
+  class ValidacaoReservaRepositorio <<ConcreteDecorator>> {
+    + cadastrar(reserva) : int
+    + atualizar(reserva) : void
+    + deletar(id) : void
+    - validar(reserva) : void
+  }
+  class AuditoriaReservaRepositorio <<ConcreteDecorator>> {
+    - registro : RegistroAuditoria
+    __
+    + cadastrar(reserva) : int
+    + atualizar(reserva) : void
+    + deletar(id) : void
+    - registrar(operacao, id, reserva) : void
+  }
+  class LogReservaRepositorio <<ConcreteDecorator>> {
+    - saida : Consumer<String>
+    __
+    + cadastrar(reserva) : int
+    + atualizar(reserva) : void
+    + deletar(id) : void
+    + consultarById(id) : Reserva
+    + consultarTodos() : List<Reserva>
+    + listarPorHospede(hospedeId) : List<Reserva>
+    + contarReservasSobrepostas(acomodacaoId, checkIn,\n   checkOut, reservaIdIgnorar) : int
+    - medir(operacao, chamada) : T
+  }
+  class RegistroAuditoria {
+    - eventos : Deque<EventoAuditoria>
+    - capacidade : int
+    __
+    + registrar(evento : EventoAuditoria) : void
+    + recentes() : List<EventoAuditoria>
+    + quantidade() : int
+  }
+  class EventoAuditoria <<record>> {
+    instante : String
+    operacao : OperacaoAuditada
+    reservaId : int
+    codigoLocalizador : String
+    status : String
+  }
+  enum OperacaoAuditada {
+    CADASTRO
+    ATUALIZACAO
+    EXCLUSAO
+  }
+}
+
+' ============ Composition Root ============
+package "config — Composition Root" as PkgConfig #F0F9FF {
+  class Dependencias <<Composition Root>> {
+    + {static} decorarRepositorioDeReservas(base : ReservaRepositorio,\n   auditoria : RegistroAuditoria) : ReservaRepositorio
+    + {static} reservas() : ReservaRepositorio
+    + {static} hospedes() : HospedeRepositorio
+    + {static} acomodacoes() : AcomodacaoRepositorio
+    + {static} reservaService() : ReservaService
+    + {static} auditoria() : RegistroAuditoria
+  }
+}
+
+' ============ API REST ============
+package "api — API REST" as PkgApi #EFF6FF {
+  class ApiServlet <<Front Controller REST>> {
+    - roteador : RoteadorApi
+    __
+    + init() : void
+    # service(request, response) : void
+    .. mapeado em /api/* · corpo até 64 KB (413) ..
+  }
+  class ConfiguracaoApi {
+    + {static} criarRoteador(...) : RoteadorApi
+  }
+  class RoteadorApi {
+    + get(padrao, manipulador : ManipuladorRota) : RoteadorApi
+    + post(padrao, manipulador : ManipuladorRota) : RoteadorApi
+    + put(padrao, manipulador : ManipuladorRota) : RoteadorApi
+    + delete(padrao, manipulador : ManipuladorRota) : RoteadorApi
+    + despachar(requisicao : RequisicaoApi) : RespostaApi
+  }
+  interface ManipuladorRota <<@FunctionalInterface>> {
+    + tratar(requisicao : RequisicaoApi) : RespostaApi
+  }
+  class RequisicaoApi {
+    + metodo() : String
+    + caminho() : String
+    + prefixo() : String
+    + sessao() : SessaoApi
+    + usuario() : Optional<Hospede>
+    + usuarioObrigatorio() : Hospede
+    + idDoCaminho(nome) : int
+    + parametro(nome) : Optional<String>
+    + corpo(tipo : Class<T>) : T
+  }
+  class "RequisicaoApi.Montador" as Montador <<Builder>>
+  class RespostaApi {
+    + {static} ok(corpo) : RespostaApi
+    + {static} criado(corpo, localizacao) : RespostaApi
+    + {static} semConteudo() : RespostaApi
+    + {static} falha(status, mensagem, caminho) : RespostaApi
+    + comCabecalho(nome, valor) : RespostaApi
+  }
+  interface SessaoApi {
+    + usuarioLogado() : Optional<Hospede>
+    + iniciar(usuario : Hospede) : void
+    + encerrar() : void
+  }
+  class SessaoHttp
+  class ErroApi {
+    + status() : int
+    + {static} naoAutenticado() : ErroApi
+    + {static} proibido(mensagem) : ErroApi
+  }
+  class Json <<Gson>> {
+    + {static} escrever(objeto) : String
+    + {static} ler(json, tipo) : T
+  }
+}
+
+package "api.decorator — Decorator de rota" as PkgApiDecorator #FFFBEB {
+  abstract class ManipuladorRotaDecorator <<Decorator>> {
+    - decorado : ManipuladorRota {readOnly}
+    __
+    + tratar(requisicao) : RespostaApi {final}
+    # {abstract} verificar(requisicao) : void
+  }
+  class ExigeAutenticacao <<ConcreteDecorator>> {
+    # verificar(requisicao) : void
+  }
+  class ExigeRecepcao <<ConcreteDecorator>> {
+    # verificar(requisicao) : void
+  }
+}
+
+package "api.recurso — Recursos REST" as PkgRecurso #F0F9FF {
+  class ReservaRecurso {
+    + ReservaRecurso(service : ReservaService, hospedes : HospedeRepositorio)
+    + listar(req) · buscar(req) · criar(req) · substituir(req)
+    + remover(req) · servicos(req) · hospede(req) · checkIn(req)
+  }
+  class HospedeRecurso {
+    + HospedeRecurso(hospedes : HospedeRepositorio, reservas : ReservaService)
+    + listar(req) · buscar(req) · reservas(req)
+  }
+  class AcomodacaoRecurso {
+    + AcomodacaoRecurso(acomodacoes : AcomodacaoRepositorio)
+    + listar(req) · buscar(req)
+  }
+  class SessaoRecurso {
+    + SessaoRecurso(hospedes : HospedeRepositorio)
+    + entrar(req) · atual(req) · sair(req)
+  }
+  class Autorizacao <<package-private>> {
+    ~ {static} exigirTitularOuRecepcao(usuario, reserva) : void
+    ~ {static} exigirProprioOuRecepcao(usuario, hospedeId) : void
+  }
+}
+
+package "api.representacao — JSON / HATEOAS" as PkgRepresentacao #F8FAFC {
+  class ReservaJson <<record>>
+  class HospedeJson <<record>>
+  class ServicoJson <<record>>
+  class AcomodacaoJson <<record>>
+  class CheckInJson <<record>>
+  class ErroJson <<record>>
+  class Links
+  class Valores
+}
+
+' ============ Infraestrutura ============
+package "util — Infraestrutura e Segurança" as PkgUtil #F8FAFC {
   class FabricaConexao <<Factory de conexões>> {
     - {static} tabelasInicializadas : boolean «volatile»
     __
@@ -169,14 +431,13 @@ package "util — Infraestrutura e Segurança" as PkgUtil #F1F5F9 {
   }
 }
 
-' ---------- Front Controller ----------
+' ============ Relações: Front Controller e Command ============
 HttpServlet <|-- ManterReserva
 ManterReserva ..> CommandFactory : criarComando(btnop)
 ManterReserva ..> ICommand : executar()
 ManterReserva ..> Views : forward()
-
-' ---------- Command ----------
 CommandFactory ..> ICommand : «create» via Supplier
+CommandFactory ..> Dependencias : obtém dependências
 ICommand <|.. CadastraReservaAction
 ICommand <|.. AtualizaReservaAction
 ICommand <|.. ProcessarCheckInAutomaticoReservaAction
@@ -193,27 +454,36 @@ ICommand <|.. LoginClienteAction
 ICommand <|.. LogoutClienteAction
 ICommand <|.. CadastroReservaAction
 ICommand <|.. CadastraClienteAction
-
 CadastraReservaAction ..> ReservaBuilder : constrói Reserva
 CadastraReservaAction ..> ServicoFactory : cria ItemServico
 CadastraReservaAction ..> CalculadoraPreco : calcula total
+CadastraReservaAction ..> Periodo : valida período
 CadastraReservaAction ..> ReservaService : cadastrar()
 AtualizaReservaAction ..> ReservaService : atualizar()
 ProcessarCheckInAutomaticoReservaAction ..> ReservaService : checkIn()
 PkgCmdConsulta ..> ReservaService : consultas, edição, exclusão
-PkgCmdConsulta ..> AcomodacaoDAO : catálogo
-PkgCmdAuth ..> HospedeDAO : autenticar, cadastrar
+PkgCmdConsulta ..> AcomodacaoRepositorio : catálogo
+PkgCmdAuth ..> HospedeRepositorio : autenticar, cadastrar
 
-' ---------- Service ----------
-ReservaService --> "1" ReservaDAO
-ReservaService --> "1" HospedeDAO
+' ============ Relações: Service ============
+ReservaService --> "1" ReservaRepositorio
+ReservaService --> "1" HospedeRepositorio
+ReservaService --> "1" AcomodacaoRepositorio
 ReservaService --> "1" CalculadoraPreco
 ReservaService ..> StatusReserva : valida transição
+ReservaService ..> Periodo
 ReservaService ..> Seguranca : gerarPinFechaduraSeguro()
+ReservaService ..> PedidoReserva
+ReservaService ..> AlteracaoReserva
+ReservaService ..> RecursoNaoEncontradoException : lança
 ReservaService +-- ResultadoCheckIn
 CalculadoraTarifa --> "1" CalculadoraPreco
+IllegalArgumentException <|-- RecursoNaoEncontradoException
 
-' ---------- DAO ----------
+' ============ Relações: DIP ============
+ReservaRepositorio <|.. ReservaDAO
+HospedeRepositorio <|.. HospedeDAO
+AcomodacaoRepositorio <|.. AcomodacaoDAO
 ReservaDAO --> "1" HospedeDAO
 ReservaDAO --> "1" ItemServicoDAO
 ReservaDAO --> "1" AcomodacaoDAO
@@ -222,9 +492,66 @@ HospedeDAO ..> FabricaConexao : getConexao()
 ItemServicoDAO ..> FabricaConexao : getConexao()
 HospedeDAO ..> Seguranca : hash / verificação de senha
 
-' ---------- Infra ----------
+' ============ Relações: Decorator do repositório ============
+ReservaRepositorio <|.. ReservaRepositorioDecorator
+ReservaRepositorioDecorator o--> "1" ReservaRepositorio : decorado
+ReservaRepositorioDecorator <|-- ValidacaoReservaRepositorio
+ReservaRepositorioDecorator <|-- AuditoriaReservaRepositorio
+ReservaRepositorioDecorator <|-- LogReservaRepositorio
+AuditoriaReservaRepositorio --> "1" RegistroAuditoria
+RegistroAuditoria o-- "*" EventoAuditoria
+EventoAuditoria --> OperacaoAuditada
+
+' ============ Relações: Composition Root ============
+Dependencias ..> ReservaDAO : «create»
+Dependencias ..> HospedeDAO : «create»
+Dependencias ..> AcomodacaoDAO : «create»
+Dependencias ..> ValidacaoReservaRepositorio : «create»
+Dependencias ..> AuditoriaReservaRepositorio : «create»
+Dependencias ..> LogReservaRepositorio : «create»
+Dependencias ..> RegistroAuditoria : «create»
+Dependencias ..> ReservaService : «create»
+
+' ============ Relações: API REST ============
+HttpServlet <|-- ApiServlet
+ApiServlet --> "1" RoteadorApi
+ApiServlet ..> ConfiguracaoApi : criarRoteador()
+ApiServlet ..> Dependencias
+ApiServlet ..> Json
+ConfiguracaoApi ..> RoteadorApi : «create»
+RoteadorApi o--> "*" ManipuladorRota
+RoteadorApi ..> RespostaApi
+RequisicaoApi +-- Montador
+SessaoApi <|.. SessaoHttp
+RuntimeException <|-- ErroApi
+
+' ============ Relações: Decorator de rota ============
+ManipuladorRota <|.. ManipuladorRotaDecorator
+ManipuladorRotaDecorator o--> "1" ManipuladorRota : decorado
+ManipuladorRotaDecorator <|-- ExigeAutenticacao
+ManipuladorRotaDecorator <|-- ExigeRecepcao
+ConfiguracaoApi ..> ExigeAutenticacao : «create»
+ConfiguracaoApi ..> ExigeRecepcao : «create»
+
+' ============ Relações: Recursos ============
+ConfiguracaoApi ..> ReservaRecurso : registra rotas\n(method reference)
+ConfiguracaoApi ..> HospedeRecurso : registra rotas
+ConfiguracaoApi ..> AcomodacaoRecurso : registra rotas
+ConfiguracaoApi ..> SessaoRecurso : registra rotas
+ReservaRecurso --> ReservaService
+HospedeRecurso --> ReservaService
+ReservaRecurso --> HospedeRepositorio
+HospedeRecurso --> HospedeRepositorio
+SessaoRecurso --> HospedeRepositorio
+AcomodacaoRecurso --> AcomodacaoRepositorio
+ReservaRecurso ..> Autorizacao
+HospedeRecurso ..> Autorizacao
+PkgRecurso ..> PkgRepresentacao : converte entidade em JSON
+
+' ============ Infra ============
 DatabaseInitializerListener ..> FabricaConexao : inicializarSchema()
 
+' ============ Notas ============
 note top of ManterReserva
   Mapeado em <b>/controller.do</b> e <b>/ManterReserva</b> (web.xml).
   Lê a ação em btnop | acao | action (padrão: ConsultaTodos);
@@ -239,4 +566,45 @@ note bottom of FabricaConexao
   Padrão: H2 embutido em MODE=MySQL; executa schema.sql
   e as cargas iniciais (seed) de forma thread-safe.
 end note
+
+note right of ReservaRepositorioDecorator
+  <b>Decorator:</b> implementa ReservaRepositorio <b>e</b> guarda outro
+  ReservaRepositorio dentro (o "decorado"), repassando as chamadas.
+  • <b>Validação</b>: checa os dados e lança IllegalArgumentException (HTTP 400).
+  • <b>Auditoria</b>: registra o evento só depois que a gravação dá certo.
+  • <b>Log</b>: mede cada operação em ms e registra "OK" ou "FALHOU".
+end note
+
+note right of Dependencias
+  Monta a pilha de decorators, de fora para dentro:
+  <b>Log → Auditoria → Validação → ReservaDAO</b>.
+  O ReservaService recebe só a interface ReservaRepositorio
+  e não sabe que existem decorators (<b>DIP + Liskov</b>).
+end note
+
+note right of RoteadorApi
+  <b>Erros → status HTTP</b>
+  ErroApi → o próprio status (401/403/413/415)
+  RecursoNaoEncontradoException → 404
+  JSON inválido ou IllegalArgumentException → 400
+  IllegalStateException → 409 (sem vaga)
+  SecurityException → 403
+  caminho inexistente → 404 · verbo não suportado → 405 + Allow
+  POST/PUT sem Content-Type: application/json → 415
+  outros erros → 500
+end note
+
+note right of RecursoNaoEncontradoException
+  <b>Liskov:</b> pode ser usada em qualquer lugar onde se espera
+  IllegalArgumentException. O RoteadorApi a reconhece antes e responde 404.
+end note
+
+legend bottom left
+  <b>Como ler</b>
+  Seta cheia com triângulo vazio = herança (extends)
+  Seta tracejada com triângulo vazio = implementa interface
+  Seta cheia = associação (tem um) · seta tracejada = usa / cria
+  Losango vazio = agregação (o Decorator guarda o "decorado")
+  <back:#CCFBF1> verde-água </back> interface de repositório (DIP)   <back:#FEF3C7> âmbar </back> Decorator
+endlegend
 @enduml

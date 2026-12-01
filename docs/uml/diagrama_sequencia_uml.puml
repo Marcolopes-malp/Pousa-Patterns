@@ -1,46 +1,88 @@
 @startuml diagrama_sequencia_uml
-title <b>Diagrama de Sequência — Caso de Uso: Cadastrar Reserva (hóspede autenticado)</b>\nPOST /controller.do?btnop=Cadastra · Front Controller → CommandFactory → Command → Factory Method + Strategy + Builder → Service → DAO (transação ACID)\n
+title Diagrama de Sequência — Caso de Uso: Cadastrar Reserva (hóspede autenticado)\n<size:16><color:#475569>POST /controller.do?btnop=Cadastra · Front Controller → CommandFactory → Command → Factory Method + Strategy + Builder → Service → DAO (transação ACID)</color></size>\n
 skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Avenir Next"
+skinparam defaultFontSize 15
+skinparam defaultFontColor #1E293B
 skinparam shadowing false
-skinparam defaultFontSize 12
-skinparam maxMessageSize 300
+skinparam roundCorner 18
+skinparam maxMessageSize 260
 skinparam responseMessageBelowArrow true
 skinparam sequenceMessageAlign center
+skinparam ArrowColor #334155
+skinparam ArrowThickness 1.4
+skinparam ArrowFontSize 14
+skinparam ArrowFontColor #1E293B
+skinparam TitleFontSize 26
+skinparam TitleFontColor #0F172A
+skinparam TitleFontStyle bold
+skinparam participant {
+  BorderThickness 1.4
+  BorderColor #64748B
+  FontSize 15
+}
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+  FontSize 15
+}
+skinparam database {
+  BackgroundColor #FFE4E6
+  BorderColor #E11D48
+  FontSize 15
+}
 skinparam sequence {
-  ArrowColor #1F2937
-  LifeLineBorderColor #64748B
-  LifeLineBackgroundColor #F8FAFC
-  GroupBorderColor #475569
-  GroupBackgroundColor #F1F5F9
+  LifeLineBorderColor #CBD5E1
+  LifeLineBackgroundColor #E2E8F0
+  BoxBorderColor #FFFFFF
+  BoxFontSize 15
+  BoxFontStyle bold
+  BoxFontColor #334155
+  GroupBorderColor #94A3B8
+  GroupBorderThickness 1.4
+  GroupBackgroundColor #F8FAFC
+  GroupHeaderFontColor #334155
+  GroupHeaderFontSize 14
+  GroupFontColor #334155
+  GroupFontSize 14
+  GroupFontStyle bold
+  DividerBackgroundColor #EEF2FF
+  DividerBorderColor #A5B4FC
+  DividerFontSize 17
+  DividerFontStyle bold
+  DividerFontColor #3730A3
 }
 skinparam note {
   BackgroundColor #FFFBEB
-  BorderColor #D97706
+  BorderColor #F59E0B
+  FontSize 14
 }
+
 autonumber "<b>0</b>"
 
 actor "Hóspede" as H
-box "View (JSP)" #EDE9FE
-  boundary "reserva.jsp" as V
-  boundary "detalhesReserva.jsp" as V2
+box "View (JSP)" #F5F3FF
+  participant "<b>reserva.jsp</b>" as V #EDE9FE
+  participant "<b>detalhesReserva.jsp</b>" as V2 #EDE9FE
 end box
-box "Controller" #DBEAFE
-  control "ManterReserva\n«Front Controller»" as FC
-  control "CommandFactory\n«Factory»" as CF
-  control "CadastraReservaAction\n«Command»" as CMD
+box "Controller" #EFF6FF
+  participant "<b>ManterReserva</b>\n<size:12><color:#475569>Front Controller</color></size>" as FC #DBEAFE
+  participant "<b>CommandFactory</b>\n<size:12><color:#475569>Factory</color></size>" as CF #DBEAFE
+  participant "<b>CadastraReservaAction</b>\n<size:12><color:#475569>Command</color></size>" as CMD #DBEAFE
 end box
-box "Model / Service" #DCFCE7
-  entity "AcomodacaoDAO" as ADAO
-  entity "ServicoFactory\n«Factory Method»" as SF
-  entity "CalculadoraPreco\n«Strategy»" as CP
-  entity "ReservaBuilder\n«Builder»" as RB
-  entity "Reserva" as R
-  control "ReservaService\n«Service Layer»" as RS
+box "Model / Service" #F0FDF4
+  participant "<b>AcomodacaoDAO</b>" as ADAO #DCFCE7
+  participant "<b>ServicoFactory</b>\n<size:12><color:#475569>Factory Method</color></size>" as SF #DCFCE7
+  participant "<b>CalculadoraPreco</b>\n<size:12><color:#475569>Strategy</color></size>" as CP #DCFCE7
+  participant "<b>ReservaBuilder</b>\n<size:12><color:#475569>Builder</color></size>" as RB #DCFCE7
+  participant "<b>Reserva</b>" as R #DCFCE7
+  participant "<b>ReservaService</b>\n<size:12><color:#475569>Service Layer</color></size>" as RS #DCFCE7
 end box
-box "Persistência" #FCE7F3
-  entity "ReservaDAO\n«DAO»" as RDAO
-  entity "ItemServicoDAO\n«DAO»" as IDAO
-  database "H2 / MySQL" as DB
+box "Persistência" #FFF1F2
+  participant "<b>ReservaDAO</b>\n<size:12><color:#475569>DAO</color></size>" as RDAO #FFE4E6
+  participant "<b>ItemServicoDAO</b>\n<size:12><color:#475569>DAO</color></size>" as IDAO #FFE4E6
+  database "<b>Banco</b>\n<size:12><color:#BE123C>H2 / MySQL</color></size>" as DB
 end box
 
 H -> V : preenche datas, nº de hóspedes, serviços extras,\nforma de pagamento e confirma a reserva

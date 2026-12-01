@@ -1,0 +1,241 @@
+@startuml diagrama_sequencia_api_uml
+' ============ Estilo ============
+skinparam dpi 150
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName "Avenir Next"
+skinparam defaultFontSize 15
+skinparam defaultFontColor #1E293B
+skinparam shadowing false
+skinparam roundCorner 18
+skinparam maxMessageSize 230
+skinparam responseMessageBelowArrow true
+skinparam sequenceMessageAlign center
+skinparam ArrowColor #334155
+skinparam ArrowThickness 1.4
+skinparam ArrowFontSize 14
+skinparam ArrowFontColor #1E293B
+skinparam TitleFontSize 26
+skinparam TitleFontColor #0F172A
+skinparam TitleFontStyle bold
+skinparam participant {
+  BorderThickness 1.4
+  BorderColor #64748B
+  FontSize 15
+}
+skinparam actor {
+  BackgroundColor #FFFFFF
+  BorderColor #334155
+  FontSize 15
+}
+skinparam database {
+  BackgroundColor #FFE4E6
+  BorderColor #E11D48
+  FontSize 15
+}
+skinparam sequence {
+  LifeLineBorderColor #CBD5E1
+  LifeLineBackgroundColor #E2E8F0
+  BoxBorderColor #FFFFFF
+  BoxFontSize 15
+  BoxFontStyle bold
+  BoxFontColor #334155
+  GroupBorderColor #DC2626
+  GroupBorderThickness 1.4
+  GroupBackgroundColor #FEF2F2
+  GroupHeaderFontColor #B91C1C
+  GroupHeaderFontSize 14
+  GroupFontColor #B91C1C
+  GroupFontSize 14
+  GroupFontStyle bold
+  DividerBackgroundColor #EEF2FF
+  DividerBorderColor #A5B4FC
+  DividerBorderThickness 1.4
+  DividerFontSize 17
+  DividerFontStyle bold
+  DividerFontColor #3730A3
+}
+skinparam note {
+  BackgroundColor #FFFBEB
+  BorderColor #F59E0B
+  FontSize 14
+}
+skinparam legend {
+  BackgroundColor #F8FAFC
+  BorderColor #CBD5E1
+  FontSize 14
+}
+autonumber "<b>0</b>"
+
+title Diagrama de Sequência — API REST: criar uma reserva\n<size:16><color:#475569>POST /api/reservas · Decorator de rota → Service (Factory Method · Strategy · Builder) → pilha de Decorators (Log → Auditoria → Validação) → DAO</color></size>\n
+
+' ============ Participantes (uma cor por camada) ============
+actor "Cliente\n<size:12><color:#64748B>curl / app</color></size>" as C
+
+box "API REST" #EFF6FF
+  participant "<b>ApiServlet</b>\n<size:12><color:#1D4ED8>Front Controller REST</color></size>" as AS #DBEAFE
+  participant "<b>RoteadorApi</b>\n<size:12><color:#1D4ED8>escolhe a rota</color></size>" as ROT #DBEAFE
+  participant "<b>ExigeAutenticacao</b>\n<size:12><color:#1D4ED8>Decorator de rota</color></size>" as AUTH #DBEAFE
+  participant "<b>ReservaRecurso</b>\n<size:12><color:#1D4ED8>recurso REST</color></size>" as REC #DBEAFE
+end box
+
+box "Service" #F0FDF4
+  participant "<b>ReservaService</b>\n<size:12><color:#15803D>regras de negócio</color></size>" as RS #DCFCE7
+end box
+
+box "Padrões GoF (model)" #FAF5FF
+  participant "<b>ServicoFactory</b>\n<size:12><color:#7E22CE>Factory Method</color></size>" as SF #F3E8FF
+  participant "<b>CalculadoraPreco</b>\n<size:12><color:#7E22CE>Strategy</color></size>" as CP #F3E8FF
+  participant "<b>ReservaBuilder</b>\n<size:12><color:#7E22CE>Builder</color></size>" as RB #F3E8FF
+end box
+
+box "Catálogo" #FFF1F2
+  participant "<b>AcomodacaoRepositorio</b>\n<size:12><color:#BE123C>interface (DIP)</color></size>" as AREPO #FFE4E6
+end box
+
+box "Pilha de Decorators do repositório" #FFFBEB
+  participant "<b>LogReservaRepositorio</b>\n<size:12><color:#B45309>Decorator · log</color></size>" as LOG #FEF3C7
+  participant "<b>AuditoriaReservaRepositorio</b>\n<size:12><color:#B45309>Decorator · auditoria</color></size>" as AUD #FEF3C7
+  participant "<b>ValidacaoReservaRepositorio</b>\n<size:12><color:#B45309>Decorator · validação</color></size>" as VAL #FEF3C7
+  participant "<b>RegistroAuditoria</b>\n<size:12><color:#B45309>eventos</color></size>" as REGAUD #FEF3C7
+end box
+
+box "Persistência" #FFF1F2
+  participant "<b>ReservaDAO</b>\n<size:12><color:#BE123C>JDBC</color></size>" as RDAO #FFE4E6
+  database "<b>Banco</b>\n<size:12><color:#BE123C>H2 / MySQL</color></size>" as DB
+end box
+
+' ============ 1. Entrada ============
+== ① A requisição chega na API ==
+
+C -> AS : POST /api/reservas\n<size:13><color:#64748B>cookie de sessão + JSON</color></size>
+activate AS
+AS -> AS : montarRequisicao()\n<size:13><color:#64748B>Montador (Builder) · corpo até 64 KB</color></size>
+AS -> ROT : despachar(requisicao)
+activate ROT
+ROT -> ROT : acha a rota POST /reservas\nexigirJson()
+
+break sem Content-Type: application/json
+  ROT -[#DC2626]-> AS : <color:#DC2626>RespostaApi 415</color>
+  AS -[#DC2626]-> C : <color:#DC2626><b>415 Unsupported Media Type</b></color>
+end
+
+' ============ 2. Decorator de rota ============
+== ② Decorator de rota: só passa quem está logado ==
+
+ROT -> AUTH : tratar(requisicao)
+activate AUTH
+AUTH -> AUTH : verificar()\nusuarioObrigatorio()
+
+break sem sessão
+  AUTH -[#DC2626]-> ROT : <color:#DC2626>ErroApi (401)</color>
+  ROT -[#DC2626]-> AS : <color:#DC2626>RespostaApi 401</color>
+  AS -[#DC2626]-> C : <color:#DC2626><b>401 Unauthorized</b></color>
+end
+
+AUTH -> REC : decorado.tratar(req) → criar(req)
+activate REC
+REC -> REC : lê o JSON (PedidoReserva, Gson)\ntitularDoPedido()
+note right of REC
+  Cliente reserva para si mesmo.
+  A recepção informa o hospedeId.
+end note
+
+' ============ 3. Regras de negócio ============
+== ③ Regras de negócio no ReservaService ==
+
+REC -> RS : criar(pedido, titular)
+activate RS
+RS -> AREPO : buscarPorId(acomodacaoId)
+AREPO --> RS : Acomodacao
+RS -> RS : Periodo.de(checkIn, checkOut)\nvalida hóspedes e pagamento
+RS -> SF : cria um ItemServico por serviço
+SF --> RS : List<ItemServico>
+RS -> CP : calcular(noites, diária,\nserviços, pagamento)
+CP --> RS : ResultadoCalculoPreco
+RS -> RB : novo() … comStatus(CONFIRMADA)\n… constroi()
+RB --> RS : Reserva
+RS -> RS : cadastrar(reserva)
+RS -> LOG : contarReservasSobrepostas(…)
+note right of LOG
+  A consulta atravessa
+  a pilha até o ReservaDAO.
+end note
+LOG --> RS : total de reservas no período
+
+break sem vaga no período
+  RS -[#DC2626]-> REC : <color:#DC2626>IllegalStateException</color>
+  REC -[#DC2626]-> AUTH : <color:#DC2626>propaga</color>
+  AUTH -[#DC2626]-> ROT : <color:#DC2626>propaga</color>
+  ROT -[#DC2626]-> AS : <color:#DC2626>RespostaApi 409</color>
+  AS -[#DC2626]-> C : <color:#DC2626><b>409 Conflict</b></color>
+end
+
+' ============ 4. Pilha de Decorators ============
+== ④ Pilha de Decorators: cada camada faz uma coisa e repassa ==
+
+RS -> LOG : cadastrar(reserva)
+note left of LOG
+  O ReservaService só conhece
+  a interface <b>ReservaRepositorio</b>.
+  Não sabe que existem decorators.
+end note
+activate LOG
+LOG -> LOG : inicia o cronômetro
+LOG -> AUD : super.cadastrar(reserva)
+activate AUD
+AUD -> VAL : super.cadastrar(reserva)
+activate VAL
+VAL -> VAL : validar(reserva)
+
+break dado inválido
+  VAL -[#DC2626]-> AUD : <color:#DC2626>IllegalArgumentException</color>
+  note right of AUD : a auditoria\nnão registra nada
+  AUD -[#DC2626]-> LOG : <color:#DC2626>propaga</color>
+  LOG -> LOG : registra "FALHOU"
+  LOG -[#DC2626]-> RS : <color:#DC2626>propaga</color>
+  RS -[#DC2626]-> REC : <color:#DC2626>propaga</color>
+  REC -[#DC2626]-> AUTH : <color:#DC2626>propaga</color>
+  AUTH -[#DC2626]-> ROT : <color:#DC2626>propaga</color>
+  ROT -[#DC2626]-> AS : <color:#DC2626>RespostaApi 400</color>
+  AS -[#DC2626]-> C : <color:#DC2626><b>400 Bad Request</b></color>
+end
+
+VAL -> RDAO : cadastrar(reserva)
+activate RDAO
+RDAO -> DB : transação: INSERT reserva\n+ INSERT itens de serviço\ncommit (rollback se der erro)
+DB --> RDAO : id gerado
+RDAO --> VAL : id
+deactivate RDAO
+VAL --> AUD : id
+deactivate VAL
+AUD -> REGAUD : registrar(EventoAuditoria CADASTRO)
+AUD --> LOG : id
+deactivate AUD
+LOG -> LOG : registra "cadastrar OK em N ms"
+LOG --> RS : id
+deactivate LOG
+
+' ============ 5. Resposta ============
+== ⑤ Resposta ==
+
+RS --> REC : Reserva (com id)
+deactivate RS
+REC -> REC : ReservaJson.de(…) + links HATEOAS\nRespostaApi.criado(…)
+REC --> AUTH : RespostaApi 201
+deactivate REC
+AUTH --> ROT : RespostaApi 201
+deactivate AUTH
+ROT --> AS : RespostaApi 201
+deactivate ROT
+AS -> AS : Json.escrever (Gson)
+AS -[#16A34A]-> C : <color:#15803D><b>201 Created</b></color>\n<color:#15803D>Location: /api/reservas/{id}</color>
+deactivate AS
+
+legend bottom
+  <b>Como ler</b>
+  Seta cheia = chamada  ·  seta tracejada = retorno
+  <color:#DC2626><b>Vermelho</b></color> = erro: o quadro <b>break</b> encerra o fluxo ali e devolve o código HTTP
+  <color:#15803D><b>Verde</b></color> = resposta de sucesso
+  <back:#DBEAFE> API REST </back>  <back:#DCFCE7> Service </back>  <back:#F3E8FF> Padrões GoF </back>  <back:#FEF3C7> Decorators </back>  <back:#FFE4E6> Dados </back>
+endlegend
+@enduml
