@@ -10,7 +10,7 @@ import java.util.List;
 import model.Hospede;
 import util.FabricaConexao;
 
-public class HospedeDAO {
+public class HospedeDAO implements HospedeRepositorio {
 
     public int cadastrar(Hospede hospede) throws ClassNotFoundException, SQLException {
         try (Connection con = FabricaConexao.getConexao()) {

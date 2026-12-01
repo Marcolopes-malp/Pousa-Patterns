@@ -1,6 +1,6 @@
 package br.com.commandfactory.controller;
 
-import dao.AcomodacaoDAO;
+import dao.AcomodacaoRepositorio;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import model.Acomodacao;
@@ -10,6 +10,12 @@ import model.Acomodacao;
  * Valida o parâmetro acomodacaoId e rejeita identificadores ausentes, malformados ou inexistentes (B5).
  */
 public class NovaReservaAction implements ICommand {
+
+    private final AcomodacaoRepositorio acomodacoes;
+
+    public NovaReservaAction(AcomodacaoRepositorio acomodacoes) {
+        this.acomodacoes = acomodacoes;
+    }
 
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
@@ -29,8 +35,7 @@ public class NovaReservaAction implements ICommand {
             return "resultado.jsp";
         }
 
-        AcomodacaoDAO dao = new AcomodacaoDAO();
-        Acomodacao acomodacao = dao.buscarPorId(id);
+        Acomodacao acomodacao = acomodacoes.buscarPorId(id);
         if (acomodacao == null) {
             request.setAttribute("msg", "Acomodação #" + id + " não encontrada no catálogo.");
             request.setAttribute("tipoMsg", "danger");

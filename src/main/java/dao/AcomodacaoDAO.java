@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import model.Acomodacao;
 
-public class AcomodacaoDAO {
+public class AcomodacaoDAO implements AcomodacaoRepositorio {
 
     private static final List<Acomodacao> CATALOGO = new ArrayList<>();
 

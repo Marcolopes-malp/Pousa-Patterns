@@ -13,6 +13,12 @@ import service.ReservaService;
  */
 public class ConsultaByIdReservaAction implements ICommand {
 
+    private final ReservaService reservaService;
+
+    public ConsultaByIdReservaAction(ReservaService reservaService) {
+        this.reservaService = reservaService;
+    }
+
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
         try {
@@ -32,7 +38,6 @@ public class ConsultaByIdReservaAction implements ICommand {
                 return null;
             }
 
-            ReservaService reservaService = new ReservaService();
             Reserva reserva = reservaService.consultarPorId(id);
 
             if (reserva == null) {

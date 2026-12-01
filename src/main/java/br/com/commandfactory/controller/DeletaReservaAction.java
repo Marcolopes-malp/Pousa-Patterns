@@ -12,6 +12,12 @@ import service.ReservaService;
  */
 public class DeletaReservaAction implements ICommand {
 
+    private final ReservaService reservaService;
+
+    public DeletaReservaAction(ReservaService reservaService) {
+        this.reservaService = reservaService;
+    }
+
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
         try {
@@ -43,7 +49,6 @@ public class DeletaReservaAction implements ICommand {
             }
 
             int id = Integer.parseInt(request.getParameter("id"));
-            ReservaService reservaService = new ReservaService();
             reservaService.deletar(id);
 
             request.setAttribute("msg", "Reserva #" + id + " excluída com sucesso.");

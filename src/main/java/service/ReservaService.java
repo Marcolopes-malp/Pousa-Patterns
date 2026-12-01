@@ -1,14 +1,26 @@
 package service;
 
-import dao.HospedeDAO;
-import dao.ReservaDAO;
+import dao.AcomodacaoRepositorio;
+import dao.HospedeRepositorio;
+import dao.ReservaRepositorio;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import model.Acomodacao;
+import model.FormaPagamento;
 import model.Hospede;
+import model.ItemServico;
+import model.Periodo;
 import model.Reserva;
+import model.ReservaBuilder;
 import model.StatusReserva;
+import model.factory.ServicoFactory;
 import model.strategy.CalculadoraPreco;
 import model.strategy.ResultadoCalculoPreco;
 import util.Seguranca;
@@ -16,23 +28,26 @@ import util.Seguranca;
 /**
  * Camada de Serviço (Service Layer) para gerenciamento de Reservas.
  * Centraliza e encapsula as regras de negócio de cadastro, check-in e atualização (Tarefa A3).
+ *
+ * SOLID - DIP: depende apenas das abstrações {@link ReservaRepositorio}, {@link HospedeRepositorio}
+ * e {@link AcomodacaoRepositorio}, recebidas pelo construtor (injeção de dependência).
+ * Quem decide a implementação concreta (DAO JDBC + Decorators) é {@code config.Dependencias}.
  */
 public class ReservaService {
 
-    private final ReservaDAO reservaDAO;
-    private final HospedeDAO hospedeDAO;
+    private static final String[] FORMAS_PAGAMENTO_ACEITAS = {"PIX", "CARTAO_CREDITO", "TRANSFERENCIA", "DINHEIRO"};
+
+    private final ReservaRepositorio reservaDAO;
+    private final HospedeRepositorio hospedeDAO;
+    private final AcomodacaoRepositorio acomodacoes;
     private final CalculadoraPreco calculadoraPreco;
 
-    public ReservaService() {
-        this.reservaDAO = new ReservaDAO();
-        this.hospedeDAO = new HospedeDAO();
-        this.calculadoraPreco = new CalculadoraPreco();
-    }
-
-    public ReservaService(ReservaDAO reservaDAO, HospedeDAO hospedeDAO, CalculadoraPreco calculadoraPreco) {
-        this.reservaDAO = reservaDAO;
-        this.hospedeDAO = hospedeDAO;
-        this.calculadoraPreco = calculadoraPreco;
+    public ReservaService(ReservaRepositorio reservas, HospedeRepositorio hospedes,
+                          AcomodacaoRepositorio acomodacoes, CalculadoraPreco calculadoraPreco) {
+        this.reservaDAO = Objects.requireNonNull(reservas, "Repositório de reservas é obrigatório.");
+        this.hospedeDAO = Objects.requireNonNull(hospedes, "Repositório de hóspedes é obrigatório.");
+        this.acomodacoes = Objects.requireNonNull(acomodacoes, "Repositório de acomodações é obrigatório.");
+        this.calculadoraPreco = Objects.requireNonNull(calculadoraPreco, "Calculadora de preço é obrigatória.");
     }
 
     /**
@@ -72,7 +87,7 @@ public class ReservaService {
 
         Reserva reserva = reservaDAO.consultarById(reservaId);
         if (reserva == null) {
-            throw new IllegalArgumentException("Reserva #" + reservaId + " não encontrada para processar check-in.");
+            throw new RecursoNaoEncontradoException("Reserva #" + reservaId + " não encontrada para processar check-in.");
         }
 
         // Controle de Acesso: apenas recepção ou o próprio titular
@@ -190,6 +205,179 @@ public class ReservaService {
 
     public void deletar(int id) throws SQLException, ClassNotFoundException {
         reservaDAO.deletar(id);
+    }
+
+    // ------------------------------------------------------------------
+    // Operações usadas pela API REST
+    // ------------------------------------------------------------------
+
+    /**
+     * Busca a reserva ou lança {@link RecursoNaoEncontradoException} (HTTP 404 na API).
+     */
+    public Reserva buscarObrigatoria(int id) throws SQLException, ClassNotFoundException {
+        Reserva reserva = reservaDAO.consultarById(id);
+        if (reserva == null) {
+            throw new RecursoNaoEncontradoException("Reserva #" + id + " não encontrada.");
+        }
+        return reserva;
+    }
+
+    /**
+     * Cria uma reserva a partir de um pedido: valida acomodação e período, cria os serviços
+     * via FACTORY METHOD, calcula o total via STRATEGY, monta com o BUILDER e grava validando vagas.
+     */
+    public Reserva criar(PedidoReserva pedido, Hospede titular) throws SQLException, ClassNotFoundException {
+        if (pedido == null) {
+            throw new IllegalArgumentException("Dados da reserva não informados.");
+        }
+        if (titular == null || titular.getId() <= 0) {
+            throw new IllegalArgumentException("Hóspede titular da reserva não informado.");
+        }
+
+        Acomodacao acomodacao = acomodacaoObrigatoria(pedido.acomodacaoId());
+        Periodo periodo = Periodo.de(pedido.dataCheckIn(), pedido.dataCheckOut());
+        int quantidadeHospedes = quantidadeValida(pedido.quantidadeHospedes());
+        FormaPagamento formaPagamento = formaPagamentoValida(pedido.formaPagamento());
+        List<ItemServico> servicos = criarServicos(pedido.servicos(), periodo, quantidadeHospedes);
+
+        ResultadoCalculoPreco calculo = calculadoraPreco.calcular(
+                periodo.noites(), acomodacao.getValorDiaria(), servicos, formaPagamento.getCodigo());
+
+        Reserva reserva = ReservaBuilder.novo()
+                .comHospede(titular)
+                .comAcomodacao(acomodacao)
+                .comPeriodo(periodo.entrada(), periodo.saida())
+                .comQuantidadeHospedes(quantidadeHospedes)
+                .comValorTotal(calculo.getValorTotalFinal())
+                .comFormaPagamento(formaPagamento)
+                .comObservacoes(pedido.observacoes())
+                .comStatus(StatusReserva.CONFIRMADA)
+                .comServicos(servicos)
+                .constroi();
+
+        return cadastrar(reserva);
+    }
+
+    /**
+     * Substitui os dados editáveis de uma reserva existente (semântica do PUT).
+     * Diária e total são recalculados; código, titular, serviços e data de criação são preservados.
+     */
+    public Reserva substituir(int id, AlteracaoReserva alteracao) throws SQLException, ClassNotFoundException {
+        if (alteracao == null) {
+            throw new IllegalArgumentException("Dados da reserva não informados.");
+        }
+        Reserva atual = buscarObrigatoria(id);
+
+        Acomodacao acomodacao = acomodacaoObrigatoria(alteracao.acomodacaoId());
+        Periodo periodo = Periodo.de(alteracao.dataCheckIn(), alteracao.dataCheckOut());
+        int quantidadeHospedes = quantidadeValida(alteracao.quantidadeHospedes());
+        FormaPagamento formaPagamento = formaPagamentoValida(alteracao.formaPagamento());
+        StatusReserva status = statusValido(alteracao.status());
+
+        ResultadoCalculoPreco calculo = calculadoraPreco.calcular(
+                periodo.noites(), acomodacao.getValorDiaria(), atual.getServicos(), formaPagamento.getCodigo());
+
+        Reserva alterada = ReservaBuilder.novo()
+                .comId(atual.getId())
+                .comCodigoLocalizador(atual.getCodigoLocalizador())
+                .comHospede(atual.getHospede())
+                .comAcomodacao(acomodacao)
+                .comPeriodo(periodo.entrada(), periodo.saida())
+                .comQuantidadeHospedes(quantidadeHospedes)
+                .comValorTotal(calculo.getValorTotalFinal())
+                .comFormaPagamento(formaPagamento)
+                .comObservacoes(alteracao.observacoes())
+                .comStatus(status)
+                .comDataCriacao(atual.getDataCriacao())
+                .comServicos(atual.getServicos())
+                .constroi();
+
+        atualizar(alterada, null);
+        return buscarObrigatoria(id);
+    }
+
+    /**
+     * Remove a reserva (e seus serviços) ou lança {@link RecursoNaoEncontradoException}.
+     */
+    public void remover(int id) throws SQLException, ClassNotFoundException {
+        buscarObrigatoria(id);
+        reservaDAO.deletar(id);
+    }
+
+    private Acomodacao acomodacaoObrigatoria(Integer acomodacaoId) {
+        if (acomodacaoId == null) {
+            throw new IllegalArgumentException("O campo 'acomodacaoId' é obrigatório.");
+        }
+        Acomodacao acomodacao = acomodacoes.buscarPorId(acomodacaoId);
+        if (acomodacao == null) {
+            throw new IllegalArgumentException("Acomodação #" + acomodacaoId + " não existe no catálogo.");
+        }
+        return acomodacao;
+    }
+
+    private static int quantidadeValida(Integer quantidadeHospedes) {
+        if (quantidadeHospedes == null || quantidadeHospedes <= 0) {
+            throw new IllegalArgumentException("O campo 'quantidadeHospedes' deve ser maior que zero.");
+        }
+        return quantidadeHospedes;
+    }
+
+    private static FormaPagamento formaPagamentoValida(String formaPagamento) {
+        if (formaPagamento == null || formaPagamento.trim().isEmpty()) {
+            return FormaPagamento.PIX;
+        }
+        String codigo = formaPagamento.trim().toUpperCase(Locale.ROOT);
+        for (String aceita : FORMAS_PAGAMENTO_ACEITAS) {
+            if (aceita.equals(codigo)) {
+                return FormaPagamento.fromString(codigo);
+            }
+        }
+        throw new IllegalArgumentException("Forma de pagamento inválida: '" + formaPagamento
+                + "'. Use PIX, CARTAO_CREDITO, TRANSFERENCIA ou DINHEIRO.");
+    }
+
+    private static StatusReserva statusValido(String status) {
+        if (status == null || status.trim().isEmpty()) {
+            throw new IllegalArgumentException("O campo 'status' é obrigatório.");
+        }
+        StatusReserva convertido = StatusReserva.fromString(status);
+        if (!convertido.name().equalsIgnoreCase(status.trim())) {
+            throw new IllegalArgumentException("Status inválido: '" + status
+                    + "'. Use PENDENTE, CONFIRMADA, CHECKIN_ATIVO, FINALIZADA ou CANCELADA.");
+        }
+        return convertido;
+    }
+
+    /**
+     * Cria os itens de serviço pelos códigos informados usando o FACTORY METHOD,
+     * com as mesmas regras de quantidade da tela de reserva.
+     */
+    private static List<ItemServico> criarServicos(List<String> codigos, Periodo periodo, int quantidadeHospedes) {
+        List<ItemServico> itens = new ArrayList<>();
+        if (codigos == null) {
+            return itens;
+        }
+        Set<String> semRepeticao = new LinkedHashSet<>();
+        for (String codigo : codigos) {
+            if (codigo == null || codigo.trim().isEmpty()) {
+                throw new IllegalArgumentException("Código de serviço vazio na lista 'servicos'.");
+            }
+            semRepeticao.add(codigo.trim().toLowerCase(Locale.ROOT));
+        }
+        for (String codigo : semRepeticao) {
+            itens.add(ServicoFactory.obterFabrica(codigo).criarServico(quantidadePara(codigo, periodo, quantidadeHospedes)));
+        }
+        return itens;
+    }
+
+    private static int quantidadePara(String codigo, Periodo periodo, int quantidadeHospedes) {
+        if ("cafe".equals(codigo)) {
+            return (int) periodo.noites();
+        }
+        if ("passeio".equals(codigo) || "barco".equals(codigo)) {
+            return quantidadeHospedes;
+        }
+        return 1;
     }
 
     /**

@@ -21,7 +21,7 @@ import util.FabricaConexao;
  * Implementa transações ACID (D2) com commit/rollback em conexão única e
  * consultas otimizadas com JOIN e busca de serviços em lote (D1) eliminando o problema N+1.
  */
-public class ReservaDAO {
+public class ReservaDAO implements ReservaRepositorio {
 
     private final HospedeDAO hospedeDAO = new HospedeDAO();
     private final ItemServicoDAO servicoDAO = new ItemServicoDAO();

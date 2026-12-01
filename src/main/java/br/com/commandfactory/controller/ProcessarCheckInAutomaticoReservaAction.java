@@ -1,17 +1,11 @@
 package br.com.commandfactory.controller;
 
-import dao.ReservaDAO;
-import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import model.Hospede;
-import model.Reserva;
-import model.StatusReserva;
-import model.strategy.CalculadoraPreco;
 import model.strategy.ResultadoCalculoPreco;
-import util.Seguranca;
+import service.ReservaService;
 
 /**
  * REQUISITO OBRIGATÓRIO: Automação de Processo de Negócio.
@@ -25,6 +19,12 @@ import util.Seguranca;
  * 5. Geração de PIN criptograficamente seguro (CSPRNG) e atualização de status para 'CHECKIN_ATIVO'.
  */
 public class ProcessarCheckInAutomaticoReservaAction implements ICommand {
+
+    private final ReservaService reservaService;
+
+    public ProcessarCheckInAutomaticoReservaAction(ReservaService reservaService) {
+        this.reservaService = reservaService;
+    }
 
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
@@ -49,8 +49,7 @@ public class ProcessarCheckInAutomaticoReservaAction implements ICommand {
             }
 
             int id = Integer.parseInt(request.getParameter("id"));
-            service.ReservaService service = new service.ReservaService();
-            service.ReservaService.ResultadoCheckIn resultado = service.checkIn(id, usuario);
+            ReservaService.ResultadoCheckIn resultado = reservaService.checkIn(id, usuario);
 
             if (resultado.isJaRealizado()) {
                 request.setAttribute("reserva", resultado.getReserva());

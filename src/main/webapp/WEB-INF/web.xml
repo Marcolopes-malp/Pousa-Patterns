@@ -22,6 +22,18 @@
         <url-pattern>/controller.do</url-pattern>
     </servlet-mapping>
 
+    <!-- API REST (M2): JSON, verbos HTTP e códigos de status padronizados -->
+    <servlet>
+        <servlet-name>ApiRest</servlet-name>
+        <servlet-class>api.ApiServlet</servlet-class>
+        <load-on-startup>1</load-on-startup>
+    </servlet>
+
+    <servlet-mapping>
+        <servlet-name>ApiRest</servlet-name>
+        <url-pattern>/api/*</url-pattern>
+    </servlet-mapping>
+
     <listener>
         <listener-class>util.DatabaseInitializerListener</listener-class>
     </listener>

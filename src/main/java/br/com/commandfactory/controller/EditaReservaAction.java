@@ -1,5 +1,6 @@
 package br.com.commandfactory.controller;
 
+import dao.AcomodacaoRepositorio;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
@@ -12,6 +13,14 @@ import service.ReservaService;
  * Exclusivo para perfis com permissão de RECEPCAO.
  */
 public class EditaReservaAction implements ICommand {
+
+    private final ReservaService reservaService;
+    private final AcomodacaoRepositorio acomodacoes;
+
+    public EditaReservaAction(ReservaService reservaService, AcomodacaoRepositorio acomodacoes) {
+        this.reservaService = reservaService;
+        this.acomodacoes = acomodacoes;
+    }
 
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
@@ -31,12 +40,11 @@ public class EditaReservaAction implements ICommand {
             }
 
             int id = Integer.parseInt(request.getParameter("id"));
-            ReservaService reservaService = new ReservaService();
             Reserva reserva = reservaService.consultarPorId(id);
 
             if (reserva != null) {
                 request.setAttribute("reserva", reserva);
-                request.setAttribute("acomodacoes", new dao.AcomodacaoDAO().listarTodas());
+                request.setAttribute("acomodacoes", acomodacoes.listarTodas());
                 return "formEditar.jsp";
             } else {
                 request.setAttribute("msg", "Reserva não encontrada para edição.");

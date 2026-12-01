@@ -1,6 +1,7 @@
 package dao;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.UUID;
 import model.Hospede;
 import model.Reserva;
@@ -46,7 +47,7 @@ public class HospedeReservaDesacoplamentoTest {
         Reserva r = ReservaBuilder.novo()
                 .comCodigoLocalizador(loc)
                 .comHospede(h)
-                .comPeriodo("2026-11-10", "2026-11-15")
+                .comPeriodo(LocalDate.now().plusDays(40), LocalDate.now().plusDays(45))
                 .comQuantidadeHospedes(2)
                 .comTipoQuarto("Bangalô Vista Mar & Deck Privativo")
                 .comValorDiaria(450.0)

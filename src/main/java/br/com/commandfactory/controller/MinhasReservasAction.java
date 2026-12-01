@@ -10,6 +10,12 @@ import service.ReservaService;
 
 public class MinhasReservasAction implements ICommand {
 
+    private final ReservaService reservaService;
+
+    public MinhasReservasAction(ReservaService reservaService) {
+        this.reservaService = reservaService;
+    }
+
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
         HttpSession session = request.getSession();
@@ -20,7 +26,6 @@ public class MinhasReservasAction implements ICommand {
             return null;
         }
 
-        ReservaService reservaService = new ReservaService();
         List<Reserva> lista = reservaService.listarPorHospede(usuario.getId());
         request.setAttribute("listaMinhasReservas", lista);
 

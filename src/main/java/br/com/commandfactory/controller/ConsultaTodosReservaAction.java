@@ -1,6 +1,6 @@
 package br.com.commandfactory.controller;
 
-import dao.AcomodacaoDAO;
+import dao.AcomodacaoRepositorio;
 import java.util.List;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -12,12 +12,17 @@ import model.Acomodacao;
  */
 public class ConsultaTodosReservaAction implements ICommand {
 
+    private final AcomodacaoRepositorio acomodacoes;
+
+    public ConsultaTodosReservaAction(AcomodacaoRepositorio acomodacoes) {
+        this.acomodacoes = acomodacoes;
+    }
+
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
         try {
-            AcomodacaoDAO dao = new AcomodacaoDAO();
-            List<Acomodacao> acomodacoes = dao.listarTodas();
-            request.setAttribute("acomodacoes", acomodacoes);
+            List<Acomodacao> catalogo = acomodacoes.listarTodas();
+            request.setAttribute("acomodacoes", catalogo);
             return "index.jsp";
         } catch (Exception e) {
             java.util.logging.Logger.getLogger(ConsultaTodosReservaAction.class.getName())

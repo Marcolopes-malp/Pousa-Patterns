@@ -14,6 +14,12 @@ import service.ReservaService;
  */
 public class AdminReservaAction implements ICommand {
 
+    private final ReservaService reservaService;
+
+    public AdminReservaAction(ReservaService reservaService) {
+        this.reservaService = reservaService;
+    }
+
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
         HttpSession session = request.getSession();
@@ -30,7 +36,6 @@ public class AdminReservaAction implements ICommand {
             return "resultado.jsp";
         }
 
-        ReservaService reservaService = new ReservaService();
         List<Reserva> lista = reservaService.listarTodas();
         request.setAttribute("listaReservas", lista);
         return "admin.jsp";

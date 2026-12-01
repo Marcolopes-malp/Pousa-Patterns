@@ -1,5 +1,6 @@
 package service;
 
+import dao.AcomodacaoDAO;
 import dao.HospedeDAO;
 import dao.ReservaDAO;
 import java.sql.SQLException;
@@ -9,6 +10,7 @@ import model.Hospede;
 import model.Reserva;
 import model.ReservaBuilder;
 import model.StatusReserva;
+import model.strategy.CalculadoraPreco;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,9 +35,9 @@ public class ReservaServiceTest {
         try (var con = FabricaConexao.getConexao()) {
             // Inicializa tabelas
         }
-        service = new ReservaService();
         reservaDAO = new ReservaDAO();
         hospedeDAO = new HospedeDAO();
+        service = new ReservaService(reservaDAO, hospedeDAO, new AcomodacaoDAO(), new CalculadoraPreco());
     }
 
     @Test

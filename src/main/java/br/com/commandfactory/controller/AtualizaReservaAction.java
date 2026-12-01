@@ -1,7 +1,8 @@
 package br.com.commandfactory.controller;
 
-import dao.AcomodacaoDAO;
-import dao.ReservaDAO;
+import dao.AcomodacaoRepositorio;
+import dao.HospedeRepositorio;
+import dao.ReservaRepositorio;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
@@ -9,11 +10,24 @@ import model.Acomodacao;
 import model.Hospede;
 import model.Reserva;
 import model.ReservaBuilder;
+import service.ReservaService;
 
 /**
  * Comando para Atualizar os dados de uma Reserva existente.
  */
 public class AtualizaReservaAction implements ICommand {
+
+    private final HospedeRepositorio hospedes;
+    private final AcomodacaoRepositorio acomodacoes;
+    private final ReservaRepositorio reservas;
+    private final ReservaService reservaService;
+
+    public AtualizaReservaAction(HospedeRepositorio hospedes, AcomodacaoRepositorio acomodacoes, ReservaRepositorio reservas, ReservaService reservaService) {
+        this.hospedes = hospedes;
+        this.acomodacoes = acomodacoes;
+        this.reservas = reservas;
+        this.reservaService = reservaService;
+    }
 
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
@@ -52,9 +66,8 @@ public class AtualizaReservaAction implements ICommand {
             String cidade = request.getParameter("txtCidadeOrigem");
 
             // B7: Validar unicidade do e-mail para não colidir com outro hóspede
-            dao.HospedeDAO hospedeDAO = new dao.HospedeDAO();
             if (email != null && !email.trim().isEmpty()) {
-                Hospede outro = hospedeDAO.buscarPorEmail(email.trim());
+                Hospede outro = hospedes.buscarPorEmail(email.trim());
                 if (outro != null && outro.getId() != hospedeId) {
                     request.setAttribute("msg", "O e-mail '" + email.trim() + "' já está cadastrado para outro hóspede.");
                     request.setAttribute("tipoMsg", "danger");
@@ -64,14 +77,14 @@ public class AtualizaReservaAction implements ICommand {
 
             Hospede hospede = null;
             if (hospedeId > 0) {
-                hospede = hospedeDAO.consultarById(hospedeId);
+                hospede = hospedes.consultarById(hospedeId);
                 if (hospede != null) {
                     hospede.setNomeCompleto(nome);
                     hospede.setCpf(cpf);
                     hospede.setEmail(email != null ? email.trim() : hospede.getEmail());
                     hospede.setTelefone(telefone);
                     hospede.setCidadeOrigem(cidade);
-                    hospedeDAO.atualizar(hospede);
+                    hospedes.atualizar(hospede);
                 }
             }
             if (hospede == null) {
@@ -107,12 +120,11 @@ public class AtualizaReservaAction implements ICommand {
             }
 
             Acomodacao acomodacao = null;
-            AcomodacaoDAO acomodacaoDAO = new AcomodacaoDAO();
             if (acomodacaoId > 0) {
-                acomodacao = acomodacaoDAO.buscarPorId(acomodacaoId);
+                acomodacao = acomodacoes.buscarPorId(acomodacaoId);
             }
             if (acomodacao == null && tipoQuarto != null && !tipoQuarto.trim().isEmpty()) {
-                acomodacao = acomodacaoDAO.buscarPorNome(tipoQuarto);
+                acomodacao = acomodacoes.buscarPorNome(tipoQuarto);
             }
             if (acomodacao != null) {
                 tipoQuarto = acomodacao.getNome();
@@ -132,9 +144,8 @@ public class AtualizaReservaAction implements ICommand {
             String observacoes = request.getParameter("txtObservacoes");
 
             // B6: Se a reserva não estiver cancelada, valida a disponibilidade de vagas (ignorando a própria reserva sendo editada)
-            ReservaDAO dao = new ReservaDAO();
             if (acomodacao != null && !"CANCELADA".equalsIgnoreCase(status)) {
-                int sobrepostas = dao.contarReservasSobrepostas(acomodacao.getId(), checkIn, checkOut, id);
+                int sobrepostas = reservas.contarReservasSobrepostas(acomodacao.getId(), checkIn, checkOut, id);
                 if (sobrepostas >= acomodacao.getVagasRestantes()) {
                     request.setAttribute("msg", "Desculpe, a acomodação '" + acomodacao.getNome() + "' não possui vagas suficientes para o período de " + checkIn + " a " + checkOut + ".");
                     request.setAttribute("tipoMsg", "warning");
@@ -162,7 +173,6 @@ public class AtualizaReservaAction implements ICommand {
             }
 
             Reserva reserva = builder.constroi();
-            service.ReservaService reservaService = new service.ReservaService();
             reservaService.atualizar(reserva, hospede);
 
             request.setAttribute("msg", "Reserva " + reserva.getCodigoLocalizador() + " atualizada com sucesso!");

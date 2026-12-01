@@ -1,6 +1,7 @@
 package dao;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.UUID;
 import model.Acomodacao;
 import model.Hospede;
@@ -74,7 +75,7 @@ public class AcomodacaoDisponibilidadeTest {
                 .comCodigoLocalizador(localizador)
                 .comHospede(hospede)
                 .comAcomodacao(acom)
-                .comPeriodo("2026-11-20", "2026-11-25")
+                .comPeriodo(LocalDate.now().plusDays(60), LocalDate.now().plusDays(65))
                 .comQuantidadeHospedes(2)
                 .comValorDiaria(acom.getValorDiaria())
                 .comValorTotal(acom.getValorDiaria() * 5)

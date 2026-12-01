@@ -1,12 +1,18 @@
 package br.com.commandfactory.controller;
 
-import dao.HospedeDAO;
+import dao.HospedeRepositorio;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import model.Hospede;
 
 public class CadastraClienteAction implements ICommand {
+
+    private final HospedeRepositorio hospedes;
+
+    public CadastraClienteAction(HospedeRepositorio hospedes) {
+        this.hospedes = hospedes;
+    }
 
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
@@ -19,8 +25,7 @@ public class CadastraClienteAction implements ICommand {
             String senha = request.getParameter("txtSenha");
             String redirect = request.getParameter("redirect");
 
-            HospedeDAO dao = new HospedeDAO();
-            Hospede existente = dao.buscarPorEmail(email);
+            Hospede existente = hospedes.buscarPorEmail(email);
             if (existente != null) {
                 request.setAttribute("msg", "Este e-mail já está cadastrado. Faça login.");
                 request.setAttribute("tipoMsg", "warning");
@@ -28,7 +33,7 @@ public class CadastraClienteAction implements ICommand {
             }
 
             Hospede novo = new Hospede(nome, cpf, email, telefone, cidade, senha);
-            int id = dao.cadastrar(novo);
+            int id = hospedes.cadastrar(novo);
             novo.setId(id);
 
             // S5: Rotação de ID de sessão e limpeza de credencial

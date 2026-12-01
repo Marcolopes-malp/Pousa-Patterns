@@ -1,8 +1,8 @@
 package br.com.commandfactory.controller;
 
-import dao.AcomodacaoDAO;
-import dao.HospedeDAO;
-import dao.ReservaDAO;
+import dao.AcomodacaoRepositorio;
+import dao.HospedeRepositorio;
+import dao.ReservaRepositorio;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -16,8 +16,21 @@ import model.ItemServico;
 import model.Reserva;
 import model.ReservaBuilder;
 import model.factory.ServicoFactory;
+import service.ReservaService;
 
 public class CadastraReservaAction implements ICommand {
+
+    private final HospedeRepositorio hospedes;
+    private final AcomodacaoRepositorio acomodacoes;
+    private final ReservaRepositorio reservas;
+    private final ReservaService reservaService;
+
+    public CadastraReservaAction(HospedeRepositorio hospedes, AcomodacaoRepositorio acomodacoes, ReservaRepositorio reservas, ReservaService reservaService) {
+        this.hospedes = hospedes;
+        this.acomodacoes = acomodacoes;
+        this.reservas = reservas;
+        this.reservaService = reservaService;
+    }
 
     @Override
     public String executar(HttpServletRequest request, HttpServletResponse response) throws Exception {
@@ -45,8 +58,7 @@ public class CadastraReservaAction implements ICommand {
                 String cidade = request.getParameter("txtCidadeOrigem");
                 String senha = request.getParameter("txtSenha");
 
-                HospedeDAO hdao = new HospedeDAO();
-                Hospede existente = (email != null && !email.trim().isEmpty()) ? hdao.buscarPorEmail(email.trim()) : null;
+                Hospede existente = (email != null && !email.trim().isEmpty()) ? hospedes.buscarPorEmail(email.trim()) : null;
 
                 if (existente != null) {
                     // S1: Se o e-mail já existe e não há sessão, NÃO autentica. Redireciona para o login com mensagem e preserva o fluxo.
@@ -74,7 +86,7 @@ public class CadastraReservaAction implements ICommand {
                 }
 
                 hospede = new Hospede(nome, cpf, email, telefone, cidade, senha.trim());
-                int hid = hdao.cadastrar(hospede);
+                int hid = hospedes.cadastrar(hospede);
                 hospede.setId(hid);
 
                 // S5: Rotação de ID de sessão e limpeza de credencial
@@ -133,7 +145,6 @@ public class CadastraReservaAction implements ICommand {
             }
 
             // S6 / B5: Obtenção segura e validação da acomodação sem valores padrão silenciosos
-            AcomodacaoDAO acomodacaoDAO = new AcomodacaoDAO();
             Acomodacao acomodacao = null;
 
             String aidStr = request.getParameter("acomodacaoId");
@@ -146,7 +157,7 @@ public class CadastraReservaAction implements ICommand {
                     request.setAttribute("tipoMsg", "danger");
                     return "resultado.jsp";
                 }
-                acomodacao = acomodacaoDAO.buscarPorId(acomodacaoId);
+                acomodacao = acomodacoes.buscarPorId(acomodacaoId);
                 if (acomodacao == null) {
                     request.setAttribute("msg", "Acomodação #" + acomodacaoId + " não encontrada no catálogo.");
                     request.setAttribute("tipoMsg", "danger");
@@ -156,7 +167,7 @@ public class CadastraReservaAction implements ICommand {
 
             String tipoQuarto = request.getParameter("txtTipoQuarto");
             if (acomodacao == null && tipoQuarto != null && !tipoQuarto.trim().isEmpty()) {
-                acomodacao = acomodacaoDAO.buscarPorNome(tipoQuarto);
+                acomodacao = acomodacoes.buscarPorNome(tipoQuarto);
             }
 
             if (acomodacao == null) {
@@ -166,8 +177,7 @@ public class CadastraReservaAction implements ICommand {
             }
 
             // B6: Controle de disponibilidade e sobreposição de datas
-            ReservaDAO dao = new ReservaDAO();
-            int reservasSobrepostas = dao.contarReservasSobrepostas(acomodacao.getId(), checkIn.trim(), checkOut.trim(), 0);
+            int reservasSobrepostas = reservas.contarReservasSobrepostas(acomodacao.getId(), checkIn.trim(), checkOut.trim(), 0);
             if (reservasSobrepostas >= acomodacao.getVagasRestantes()) {
                 request.setAttribute("msg", "Desculpe, a acomodação '" + acomodacao.getNome() + "' não possui vagas suficientes para o período de " + checkIn + " a " + checkOut + ".");
                 request.setAttribute("tipoMsg", "warning");
@@ -244,7 +254,6 @@ public class CadastraReservaAction implements ICommand {
 
             Reserva reserva = builder.constroi();
 
-            service.ReservaService reservaService = new service.ReservaService();
             reservaService.cadastrar(reserva);
 
             request.setAttribute("reserva", reserva);

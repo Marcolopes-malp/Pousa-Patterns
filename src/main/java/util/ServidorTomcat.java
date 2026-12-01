@@ -41,9 +41,10 @@ public class ServidorTomcat {
         }
 
         System.out.println("------------------------------------------------------------------");
-        System.out.println(" POUSADA RESERVAS - AVALIAÇÃO M1 ENGENHARIA DE SOFTWARE (UMC)     ");
+        System.out.println(" POUSADA PARADISO - AVALIAÇÃO M2 PADRÕES DE PROJETO (UMC)          ");
         System.out.println(" Aluno: Marco Antonio Lopes Pedro - Grupo G14                     ");
-        System.out.println(" Servidor ativo em: http://localhost:" + porta + "/controller.do   ");
+        System.out.println(" Site:     http://localhost:" + porta + "/controller.do");
+        System.out.println(" API REST: http://localhost:" + porta + "/api");
         System.out.println("------------------------------------------------------------------");
 
         tomcat.start();
